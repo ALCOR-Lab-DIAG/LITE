@@ -1,0 +1,49 @@
+# Paths used by every script in this repository.
+# Relative paths are resolved against the repository root.
+# Every script accepts --config <other.yaml> to use a different file.
+
+datasets:
+  # RRDataset root, with sub-folders
+  #   original/{real,ai}/  transfer/{real,ai}/  redigital/{real,ai}/
+  brr: /path/to/RRDataset
+  # Zero-shot benchmark split, same folder layout as above
+  brr_zero_shot: /path/to/B-RRDataset/zero_shot
+  # SID-Set test split, with sub-folders real/ and full_synthetic/
+  sidset: /path/to/SID-Set/test
+  # TrueFake root, with sub-folders Facebook/ Telegram/ Twitter/ (each with Real/ and Fake/)
+  truefake: /path/to/TrueFake
+
+splits:
+  # Optional CSV file list of the zero-shot benchmark (columns: path,category,label;
+  # path relative to datasets.brr_zero_shot). If missing, images are sampled with seed 42.
+  brr_zero_shot: data/splits/brr_zero_shot.csv
+
+training:
+  # Output folders of the training scripts (training/).
+  classifier_output: runs/classifier
+  expert_original_output: runs/expert_original_qwen
+  expert_transfer_output: runs/expert_transfer_pixtral
+  expert_redigital_output: runs/expert_redigital_pixtral
+  # Train/val images of all models, written by train_classifier.py. The expert training
+  # reads its images from this file, and the B-RRDataset test split excludes them.
+  train_images: runs/classifier/excluded_from_vlm_eval.json
+
+checkpoints:
+  # Weights used by the pipeline (by default, the outputs of the training scripts).
+  # Image-Condition Classifier: folder containing model.safetensors
+  classifier: runs/classifier/final
+  # LoRA adapters of the three condition-specific experts
+  expert_original: runs/expert_original_qwen/best
+  expert_transfer: runs/expert_transfer_pixtral/best
+  expert_redigital: runs/expert_redigital_pixtral/best
+
+base_models:
+  classifier: facebook/dinov3-vitl16-pretrain-lvd1689m
+  qwen: Qwen/Qwen2.5-VL-7B-Instruct
+  pixtral: mistral-community/pixtral-12b
+
+# Hugging Face cache directory (null = default ~/.cache/huggingface)
+cache_dir: null
+
+# Where all predictions and metrics are written
+output_dir: outputs

@@ -1,0 +1,27 @@
+# Pin the versions used for the paper here.
+
+# Pipeline, training and zero-shot benchmark
+torch
+torchvision
+transformers
+peft
+accelerate
+safetensors
+qwen-vl-utils
+numpy
+pillow
+pyyaml
+tqdm
+scikit-learn
+
+# Training of the Qwen expert (optional: the script falls back to standard AdamW / no Liger)
+bitsandbytes
+liger-kernel
+
+# Zero-shot benchmark: Pixtral-12B (vLLM) and DeepSeek-VL
+vllm
+mistral-common
+git+https://github.com/deepseek-ai/DeepSeek-VL
+
+# FlashAttention 2 must match your CUDA / PyTorch build:
+#   pip install flash-attn --no-build-isolation
