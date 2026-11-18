@@ -1,8 +1,10 @@
 """
-Pipeline step 4 on TrueFake: routing between the 2 experts (original / transfer).
-Uses the original/transfer probabilities of the B-RRDataset classifier; the "redigital"
-output is ignored. After normalizing the two weights, the weighted vote is equivalent to
-taking the answer of the expert with the higher probability.
+Pipeline step 4 on TrueFake: routing to the expert with the highest weight (same as B-RRDataset).
+For every image, the condition with the highest probability according to the DINOv3
+classifier (original / transfer) is selected (the "redigital" output is ignored), and the
+final prediction is the answer of the corresponding expert:
+    original  → Qwen2.5-VL-7B
+    transfer  → Pixtral-12B
 
 Usage:
     python pipeline/truefake/step4_merge.py
@@ -37,34 +39,16 @@ PLATFORMS  = ["Facebook", "Telegram", "Twitter"]
 
 
 # ─────────────────────────────────────────────
-# WEIGHTED VOTING
+# ROUTING
 # ─────────────────────────────────────────────
 
-def weighted_voting(qwen_pred, pixtral_pred, weights):
+def route(weights, expert_preds):
     """
-    Weighted vote between the 2 experts with the original/transfer weights (redigital ignored).
-    Weighted FAKE score: if > 0.5 → FAKE, otherwise → REAL.
+    Selects the expert with the highest weight and returns its prediction.
+    Returns (selected_condition, prediction).
     """
-    if qwen_pred not in ["REAL", "FAKE"] and pixtral_pred not in ["REAL", "FAKE"]:
-        return "UNKNOWN"
-
-    w_orig = weights.get("original", 0.0)
-    w_tran = weights.get("transfer", 0.0)
-    total  = w_orig + w_tran
-
-    if total == 0:
-        return "UNKNOWN"
-
-    w_orig /= total
-    w_tran /= total
-
-    score_fake = 0.0
-    if qwen_pred == "FAKE":
-        score_fake += w_orig
-    if pixtral_pred == "FAKE":
-        score_fake += w_tran
-
-    return "FAKE" if score_fake > 0.5 else "REAL"
+    chosen = max(CATEGORIES, key=lambda c: weights.get(c, 0.0))
+    return chosen, expert_preds[chosen]
 
 
 # ─────────────────────────────────────────────
@@ -158,15 +142,20 @@ def main():
     print(f"[INFO] Pixtral:    {len(pixtral_results)} images")
 
     results = []
+    skipped = 0
     for sample in detector_results:
         path        = sample["path"]
         category_gt = sample["category_gt"]
         label_gt    = sample["label_gt"]
-        weights     = sample["detector"]["weights"] if sample["detector"] else {}
 
+        if sample["detector"] is None:
+            skipped += 1
+            continue
+
+        weights      = sample["detector"]["weights"]
         qwen_pred    = qwen_results.get(path, "UNKNOWN")
         pixtral_pred = pixtral_results.get(path, "UNKNOWN")
-        final_pred   = weighted_voting(qwen_pred, pixtral_pred, weights)
+        routed_to, final_pred = route(weights, {"original": qwen_pred, "transfer": pixtral_pred})
 
         results.append({
             "path":        path,
@@ -174,6 +163,7 @@ def main():
             "source":      sample["source"],
             "category_gt": category_gt,
             "label_gt":    label_gt,
+            "routed_to":   routed_to,
             "prediction":  final_pred,
             "qwen":        qwen_pred,
             "pixtral":     pixtral_pred,
@@ -183,6 +173,25 @@ def main():
     metrics = metrics_by_group(results, "category_gt", CATEGORIES, "METRICS — LITE on TrueFake",
                                ignore_unknown=True, label_key="label_gt")
     metrics["per_platform"] = compute_per_platform_metrics(results)
+
+    print(f"\n[INFO] Valid samples: {len(results)} | Skipped (classifier error): {skipped}")
+
+    # Routing matrix: true condition → selected expert
+    print(f"\n{'='*60}")
+    print("ROUTING (rows: true condition, columns: selected expert)")
+    print(f"{'='*60}")
+    print(f"{'':12}" + "".join(f"{c:>12}" for c in CATEGORIES))
+    routing = {}
+    for gt in CATEGORIES:
+        row = {c: sum(1 for r in results
+                      if r["category_gt"] == gt and r["routed_to"] == c)
+               for c in CATEGORIES}
+        routing[gt] = row
+        print(f"{gt:12}" + "".join(f"{row[c]:>12}" for c in CATEGORIES))
+    correct_routing = sum(routing[c][c] for c in CATEGORIES)
+    routing_acc = correct_routing / len(results) if results else 0
+    print(f"\nRouting accuracy: {routing_acc:.4f}")
+    metrics["routing"] = {"matrix": routing, "accuracy": round(routing_acc, 4)}
 
     # Expert agreement
     print(f"\n{'='*60}")
