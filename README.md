@@ -5,8 +5,6 @@ Official implementation of **LITE**, accepted at the IEEE International Workshop
 **Alessandro Di Chiara, Simone Teglia, Irene Amerini**
 Sapienza University of Rome
 
-[[Paper]([LINK])] [[Checkpoints]([LINK])] [[B-RRDataset splits]([LINK])]
-
 ---
 
 ## Overview
