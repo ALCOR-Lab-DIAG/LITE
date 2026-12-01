@@ -1,9 +1,11 @@
 # LITE: Look at the Image and Trust the Expert
+[![Paper on arXiv](https://img.shields.io/badge/Paper-arXiv-red)](https://arxiv.org/abs/2611.41196)
 
 Official implementation of **LITE**, accepted at the IEEE International Workshop on Information Forensics and Security (**WIFS 2026**).
 
-**Alessandro Di Chiara, Simone Teglia, Irene Amerini**
-Sapienza University of Rome
+**Alessandro Di Chiara, Simone Teglia, Irene Amerini** -- Sapienza University of Rome
+
+🎉 **LITE** has been accepted at **WIFS 2026** (IEEE International Workshop on Information Forensics and Security)
 
 ---
 
